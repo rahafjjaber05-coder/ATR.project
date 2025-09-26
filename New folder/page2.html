@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>تحويل النص إلى صوت</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Tahoma', sans-serif;
+      text-align: center;
+      direction: rtl;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #00ccff;
+      background: url('videoframe_3239.png') no-repeat center center fixed;
+      background-size: cover;
+      backdrop-filter: blur(5px);
+    }
+    h1 {
+      font-size: 30px;
+      text-align: center;
+      text-shadow: 0 0 25px #00ccff;
+      margin-bottom: 35px;
+    }
+    textarea {
+      width: 70%;
+      height: 150px;
+      border-radius: 20px;
+      border: none;
+      padding: 20px;
+      font-size: 18px;
+      line-height: 1.6;
+      resize: none;
+      outline: none;
+      margin-bottom: 30px;
+      background: rgba(0, 0, 50, 0.8);
+      color: #00ffff;
+      box-shadow: 0 0 25px #00ccff, inset 0 0 15px #001f3f;
+    }
+    button {
+      padding: 16px 40px;
+      border: none;
+      border-radius: 25px;
+      background: linear-gradient(135deg, #0066ff, #00ccff);
+      cursor: pointer;
+      font-size: 20px;
+      font-weight: bold;
+      color: white;
+      margin: 15px;
+      box-shadow: 0 0 20px #00ccff, 0 0 40px #0066ff inset;
+      transition: all 0.3s ease-in-out;
+    }
+    button:hover {
+      background: linear-gradient(135deg, #00ccff, #0066ff);
+      transform: scale(1.08);
+    }
+    a {
+      display: inline-block;
+      margin-top: 30px;
+      text-decoration: none;
+      font-size: 18px;
+      padding: 12px 25px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #003366, #0066ff);
+      color: white;
+      font-weight: bold;
+    }
+    a:hover {
+      background: linear-gradient(135deg, #0066ff, #003366);
+      transform: scale(1.07);
+    }
+  </style>
+</head>
+<body>
+  <h1>🔊 اكتب النص ليتم تحويله إلى صوت</h1>
+
+  <textarea id="textInput" placeholder="✍️ اكتب النص هنا..."></textarea>
+  <br>
+  <button onclick="speakWithHF()">🔊 استمع</button>
+
+  <div id="extraOptions" style="display:none;">
+    <button onclick="translateText()">🌍 ترجم النص</button>
+    <button onclick="explainText()">📖 اشرح النص</button>
+  </div>
+
+  <div id="output"></div>
+
+  <a href="html.html">⬅️ رجوع للصفحة الرئيسية</a>
+
+  <script>
+    // 🔑 ضع مفتاح Hugging Face API هنا
+    const API_TOKEN = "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"; // <--   
+    const TTS_URL = "https://api-inference.huggingface.co/models/espnet/kan-bayashi_arabic_tts_train_conformer_fastspeech2";
+    const TRANSLATE_URL = "https://api-inference.huggingface.co/models/Helsinki-NLP/opus-mt-ar-en";
+    const SUMMARIZE_URL = "https://api-inference.huggingface.co/models/facebook/bart-large-cnn";
+
+    // 🟦 تحويل النص إلى صوت
+    async function speakWithHF() {
+      const text = document.getElementById("textInput").value.trim();
+      if (!text) {
+        alert("⚠️ الرجاء إدخال نص أولاً");
+        return;
+      }
+      document.getElementById("output").innerHTML = "<p>⏳ جاري التحويل إلى صوت...</p>";
+
+      try {
+        const response = await fetch(TTS_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${API_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ inputs: text })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`خطأ ${response.status}: ${errText}`);
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        const audioBlob = new Blob([arrayBuffer]);
+        const audioUrl = URL.createObjectURL(audioBlob);
+
+        const audio = new Audio(audioUrl);
+        audio.play();
+
+        document.getElementById("output").innerHTML = "<p>✅ تم التشغيل</p>";
+        document.getElementById("extraOptions").style.display = "block";
+      } catch (err) {
+        document.getElementById("output").innerHTML = `<p>❌ خطأ: ${err.message}</p>`;
+      }
+    }
+
+    // 🟩 الترجمة
+    async function translateText() {
+      const text = document.getElementById("textInput").value.trim();
+      if (!text) return;
+      document.getElementById("output").innerHTML = "<p>⏳ جاري الترجمة...</p>";
+      try {
+        const response = await fetch(TRANSLATE_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${API_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ inputs: text })
+        });
+        const data = await response.json();
+        document.getElementById("output").innerHTML =
+          `<p><b>🌍 الترجمة:</b> ${data[0]?.translation_text || "لم تنجح العملية"}</p>`;
+      } catch (err) {
+        document.getElementById("output").innerHTML =
+          `<p>⚠️ خطأ في الترجمة: ${err.message}</p>`;
+      }
+    }
+
+    // 🟨 الشرح / التلخيص
+    async function explainText() {
+      const text = document.getElementById("textInput").value.trim();
+      if (!text) return;
+      document.getElementById("output").innerHTML = "<p>⏳ جاري الشرح...</p>";
+      try {
+        const response = await fetch(SUMMARIZE_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${API_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ inputs: text })
+        });
+        const data = await response.json();
+        document.getElementById("output").innerHTML =
+          `<p><b>📖 شرح النص:</b> ${data[0]?.summary_text || "لم تنجح العملية"}</p>`;
+      } catch (err) {
+        document.getElementById("output").innerHTML =
+          `<p>⚠️ خطأ في الشرح: ${err.message}</p>`;
+      }
+    }
+  </script>
+</body>
+</html>
